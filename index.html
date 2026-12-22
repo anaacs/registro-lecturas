@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis fanfics</title>
+<style>
+:root{--f:#f4f6fb;--t:#1c2140;--a:#3846a8;--l:#cdd3ea;--c:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--f:#181b2e;--t:#e8eafc;--a:#a9b4ff;--l:#3a4066;--c:#22263f;color-scheme:dark}}
+body{margin:0 auto;max-width:36rem;padding:1rem;background:var(--f);color:var(--t);font:1rem/1.5 system-ui,sans-serif}
+h1,h2{font-family:Georgia,serif}
+ul{list-style:none;padding:0}
+li{background:var(--c);border-left:.4rem solid var(--a);padding:.7rem 1rem;margin:.6rem 0}
+a{color:var(--a)}
+button{font:inherit;padding:.5rem .8rem;border:1px solid var(--a);background:none;color:var(--a);border-radius:.4rem}
+textarea{width:100%;box-sizing:border-box;height:5rem;background:var(--c);color:var(--t);border:1px solid var(--l)}
+details{margin-top:2rem;border-top:1px solid var(--l);padding-top:1rem}
+</style>
+</head>
+<body>
+<h1>Mis fanfics</h1>
+<p id="aviso" role="status"></p>
+<ul id="lista"></ul>
+<button id="exportar">Descargar copia de seguridad</button>
+<details>
+<summary>Configurar el botón de guardar</summary>
+<p>Copia este texto y pégalo como dirección de un marcador de Chrome llamado “Guardar fanfic”. En la página de un fanfic, escribe ese nombre en la barra de direcciones y toca el marcador.</p>
+<textarea id="codigo" readonly></textarea>
+<button id="copiar">Copiar código</button>
+</details>
+<script>
+const $=id=>document.getElementById(id);
+let libros=[];
+try{libros=JSON.parse(localStorage.getItem('fanfics'))||[]}catch(e){}
+const guardar=()=>{try{localStorage.setItem('fanfics',JSON.stringify(libros));return true}catch(e){$('aviso').textContent='No se ha podido guardar en este navegador.';return false}};
+
+function pintar(){
+  $('lista').textContent='';
+  if(!libros.length)$('lista').innerHTML='<li>Aún no hay ninguno. Configura el botón de abajo y úsalo en un fanfic.</li>';
+  libros.forEach((l,i)=>{
+    const li=document.createElement('li'),a=document.createElement('a'),p=document.createElement('p'),b=document.createElement('button');
+    a.textContent=l.titulo;
+    if(/^https:\/\/archiveofourown\.org\//.test(l.enlace))a.href=l.enlace;
+    p.textContent=(l.autor||'Autor desconocido')+', capítulos: '+(l.capitulos||'sin dato');
+    b.textContent='Borrar';
+    let seguro=false;
+    b.onclick=()=>{if(!seguro){seguro=true;b.textContent='Toca otra vez para borrar';return}libros.splice(i,1);guardar();pintar()};
+    li.append(a,p,b);$('lista').append(li);
+  });
+}
+
+function recibir(){
+  if(!location.hash.startsWith('#d='))return;
+  try{
+    const n=JSON.parse(decodeURIComponent(location.hash.slice(3)));
+    if(!n.titulo||!n.enlace)throw 0;
+    const i=libros.findIndex(l=>l.enlace===n.enlace);
+    if(i>=0)libros.splice(i,1);
+    libros.unshift(n);
+    if(guardar())$('aviso').textContent=(i>=0?'Actualizado: ':'Guardado: ')+n.titulo;
+  }catch(e){$('aviso').textContent='No se han podido leer los datos. Vuelve a copiar el código del botón.'}
+  history.replaceState(null,'',location.pathname);
+  pintar();
+}
+
+const app=location.href.split('#')[0];
+$('codigo').value="javascript:(()=>{const t=s=>document.querySelector(s)?.textContent.trim().replace(/\\s+/g,' ');const titulo=t('h2.title.heading');if(!titulo){alert('Abre primero la página de un fanfic');return}const id=location.pathname.match(/works\\/(\\d+)/);const d={titulo,autor:t('h3.byline.heading'),capitulos:t('dd.chapters'),enlace:id?'https://archiveofourown.org/works/'+id[1]:location.href};location.href="+JSON.stringify(app)+"+'#d='+encodeURIComponent(JSON.stringify(d))})();";
+$('copiar').onclick=()=>navigator.clipboard.writeText($('codigo').value).then(()=>$('copiar').textContent='Copiado',()=>$('codigo').select());
+
+$('exportar').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(libros,null,2)],{type:'application/json'}));
+  a.download='mis-fanfics.json';a.click();
+};
+addEventListener('hashchange',recibir);
+pintar();recibir();
+</script>
+</body>
+</html>
