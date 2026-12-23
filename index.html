@@ -46,12 +46,25 @@
         .fila{display:flex;align-items:flex-end;gap:.5rem}
         .fila label{flex:1}
         form .fila button{width:auto;background:none;color:var(--a);font-size:.85rem}
+        #reporte{display:none}
+        @media print{
+            *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+            :root{--f:#fbf6f0;--t:#33202f;--a:#7a2e5d;--c:#fff}
+            body>*{display:none!important}
+            body>#reporte{display:block!important}
+            .dato,.lapida{break-inside:avoid;box-shadow:none}
+        }
     </style>
 </head>
 <body>
 <h1>Mis lecturas</h1>
+<p><label>Año <select id="anio"></select></label></p>
 <button id="ver" type="button">Ver estadísticas</button>
 <section id="stats" hidden></section>
+<div id="extras" hidden>
+    <button id="pdf" type="button">Guardar informe en PDF</button>
+</div>
+<section id="reporte"></section>
 <div id="biblio">
     <button id="abrir" type="button" aria-expanded="false">＋ Añadir libro</button>
     <form id="nuevo" hidden>
@@ -82,21 +95,30 @@
     const $=id=>document.getElementById(id);
     let libros=[];
     try{libros=JSON.parse(localStorage.getItem('fanfics'))||[]}catch(e){}
-    const guardar=()=>{try{localStorage.setItem('fanfics',JSON.stringify(libros));return true}catch(e){$('aviso').textContent='No se ha podido guardar en este navegador.';return false}};
+    const hoy=String(new Date().getFullYear());
+    const anioDe=l=>l.fecha?l.fecha.slice(0,4):l.nota==='DNF'&&l.dnf||hoy;
+    const sellar=()=>libros.forEach(l=>{if(l.nota!=='DNF')delete l.dnf;else if(!l.dnf)l.dnf=hoy});
+    const delAnio=()=>libros.filter(l=>anioDe(l)===$('anio').value);
+    const guardar=()=>{sellar();try{localStorage.setItem('fanfics',JSON.stringify(libros));return true}catch(e){$('aviso').textContent='No se ha podido guardar en este navegador.';return false}};
 
     function pintar(){
+        const elegido=$('anio').value||hoy;
+        const anios=[...new Set([hoy,...libros.map(anioDe)])].sort().reverse();
+        $('anio').replaceChildren(...anios.map(a=>new Option(a,a)));
+        $('anio').value=anios.includes(elegido)?elegido:hoy;
+        const visibles=delAnio();
         $('lista').textContent='';
         $('tumbas').textContent='';
-        if(!libros.some(l=>l.nota!=='DNF')){const v=document.createElement('li');v.className='vacio';v.textContent='Tu estantería está vacía. Añade tu primer libro.';$('lista').append(v)}
+        if(!visibles.some(l=>l.nota!=='DNF')){const v=document.createElement('li');v.className='vacio';v.textContent='Tu estantería está vacía. Añade tu primer libro.';$('lista').append(v)}
         const colores=[['#e2725b','#2a1220'],['#f2c078','#2a1220'],['#d9a8c2','#2a1220'],['#7a2e5d','#fbf6f0'],['#3f6f6a','#fbf6f0']];
-        libros.filter(l=>l.nota==='DNF').forEach(l=>{
+        visibles.filter(l=>l.nota==='DNF').forEach(l=>{
             const li=document.createElement('li'),b=document.createElement('button'),rip=document.createElement('b');
             rip.textContent='R.I.P.';b.append(rip,l.titulo);
             b.onclick=()=>abrirFicha(l);
             li.append(b);$('tumbas').append(li);
         });
         if(!$('tumbas').children.length){const v=document.createElement('li');v.textContent='Aquí no descansa nadie, de momento.';$('tumbas').append(v)}
-        libros.filter(l=>l.nota!=='DNF').forEach(l=>{
+        visibles.filter(l=>l.nota!=='DNF').forEach(l=>{
             const li=document.createElement('li'),b=document.createElement('button');
             let h=0;for(const c of l.titulo)h=(h*31+c.charCodeAt(0))>>>0;
             [b.style.background,b.style.color]=colores[h%colores.length];
@@ -114,13 +136,12 @@
         pon('p',l.autor||'Autor desconocido');
         if(l.capitulos||l.enlace)pon('p','Capítulos: '+(l.capitulos||'sin dato'));
         if(l.actual)pon('p','Voy por el capítulo '+l.actual);
-        const campo=(texto,el,clave)=>{const e=pon('label',texto);el.value=l[clave]||'';el.onchange=()=>{l[clave]=el.value;guardar()};e.append(el)};
+        const campo=(texto,el,clave)=>{const e=pon('label',texto);el.value=l[clave]||'';el.onchange=()=>{l[clave]=el.value;guardar();pintar()};e.append(el)};
         const nota=document.createElement('select');
         nota.add(new Option('Sin valorar',''));
         for(let i=1;i<=5;i++)nota.add(new Option('★'.repeat(i)+'☆'.repeat(5-i),i));
         nota.add(new Option('DNF','DNF'));
         campo('Valoración',nota,'nota');
-        nota.addEventListener('change',pintar);
         const ayuda=pon('button','Ayúdame a puntuar');
         ayuda.onclick=()=>encuesta(nota,l.tipo==='libro'?'libro':'fanfic');
         campo('Terminado el',Object.assign(document.createElement('input'),{type:'date'}),'fecha');
@@ -134,11 +155,11 @@
     const alternar=ver=>{$('nuevo').hidden=!ver;$('abrir').setAttribute('aria-expanded',ver);$('abrir').textContent=ver?'Cancelar':'＋ Añadir libro'};
     $('abrir').onclick=()=>alternar($('nuevo').hidden);
 
-    function estadisticas(){
-        const caja=$('stats');caja.textContent='';
+    function estadisticas(datos=delAnio(),caja=$('stats')){
+        caja.textContent='';
         const dato=(nombre,valor)=>{const d=document.createElement('div');d.className='dato';d.textContent=nombre;const b=document.createElement('b');b.textContent=valor;d.append(b);caja.append(d)};
-        const vivos=libros.filter(l=>l.nota!=='DNF');
-        const muertos=libros.filter(l=>l.nota==='DNF');
+        const vivos=datos.filter(l=>l.nota!=='DNF');
+        const muertos=datos.filter(l=>l.nota==='DNF');
         const publicados=l=>parseInt(String(l.capitulos||'').replace(/[.,]/g,''))||0;
         const esFic=l=>l.tipo?l.tipo==='fanfic':!!(l.enlace||l.capitulos);
         const leidos=l=>!esFic(l)?publicados(l):l.fecha?publicados(l)||Number(l.actual)||0:Number(l.actual)||0;
@@ -168,10 +189,21 @@
     $('ver').onclick=()=>{
         const ver=$('stats').hidden;
         if(ver)estadisticas();
-        $('stats').hidden=!ver;$('biblio').hidden=ver;
+        $('stats').hidden=!ver;$('extras').hidden=!ver;$('biblio').hidden=ver;
         $('ver').textContent=ver?'Volver a la estantería':'Ver estadísticas';
     };
 
+    $('pdf').onclick=()=>{
+        const anio=$('anio').value,caja=$('reporte'),datos=delAnio();
+        estadisticas(datos,caja);
+        const titulo=document.createElement('h1');titulo.textContent='📚 Mis lecturas de '+anio;caja.prepend(titulo);
+        const pon=(tag,texto)=>{const e=document.createElement(tag);e.textContent=texto;caja.append(e)};
+        pon('h2','Lo que he leído');
+        const leidas=datos.filter(l=>l.nota!=='DNF'&&l.fecha).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+        if(!leidas.length)pon('p','No hay lecturas con fecha de fin en este año.');
+        leidas.forEach(l=>pon('p',l.titulo+' · '+(l.autor||'Autor desconocido')+(l.nota?' · '+'★'.repeat(l.nota):'')));
+        window.print();
+    };
     function recibir(){
         if(!location.hash.startsWith('#d='))return;
         try{
@@ -181,6 +213,7 @@
             if(!n.actual)delete n.actual;
             const viejo=i>=0?libros.splice(i,1)[0]:{};
             libros.unshift({...viejo,...n});
+            $('anio').value=hoy;
             if(guardar())$('aviso').textContent=(i>=0?'Actualizado: ':'Guardado: ')+n.titulo;
         }catch(e){$('aviso').textContent='No se han podido leer los datos. Vuelve a copiar el código del botón.'}
         history.replaceState(null,'',location.pathname);
@@ -231,7 +264,9 @@
         a.href=URL.createObjectURL(new Blob([JSON.stringify(libros,null,2)],{type:'application/json'}));
         a.download='mis-lecturas.json';a.click();
     };
+    $('anio').onchange=()=>{pintar();if(!$('stats').hidden)estadisticas()};
     addEventListener('hashchange',recibir);
+    sellar();if(libros.length)guardar();
     pintar();recibir();
 </script>
 </body>
