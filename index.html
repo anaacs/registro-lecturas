@@ -24,19 +24,33 @@
         li p{margin:.3rem 0 .6rem}
         li button{font-size:.8rem;padding:.2rem .8rem;border-width:1px}
         details{margin-top:2rem;border-top:1px solid var(--l);padding-top:1rem}
+        form[hidden]{display:none}
+        form{margin-top:1rem}
+        #lista{display:flex;flex-wrap:wrap;align-items:flex-end;align-content:flex-start;column-gap:4px;row-gap:0;min-height:12rem;padding:0 .6rem;border:.5rem solid #8a5a44;border-radius:.6rem;background:repeating-linear-gradient(transparent 0 11rem,#8a5a44 11rem 12rem)}
+        #lista li{all:unset;display:flex;align-items:flex-end;height:11rem;margin-bottom:1rem}
+        #lista li.vacio{align-items:center;padding:0 .5rem}
+        #lista li button{width:2.6rem;padding:.6rem 0;border:0;border-radius:.3rem .3rem 0 0;writing-mode:vertical-rl;font:700 .85rem Georgia,serif;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;box-shadow:inset 0 .8rem #ffffff40}
+        dialog{background:var(--c);color:var(--t);border:0;border-top:.5rem solid var(--s);border-radius:1rem;width:min(20rem,85vw)}
+        dialog::backdrop{background:#000a}
+        dialog h2{margin:.2rem 0;color:var(--a)}
+        dialog button{margin:.3rem .3rem 0 0}
     </style>
 </head>
 <body>
 <h1>Mis lecturas</h1>
-<form id="nuevo">
+<button id="abrir" type="button" aria-expanded="false">＋ Añadir libro</button>
+<form id="nuevo" hidden>
     <p><label>Título <input name="titulo" required></label></p>
     <p><label>Autor <input name="autor"></label></p>
+    <p><label>Capítulos <input name="capitulos" placeholder="Por ejemplo, 5/12"></label></p>
+    <p><label>Voy por el capítulo <input name="actual" type="number" min="1" inputmode="numeric"></label></p>
     <p><label>Terminado el <input name="fecha" type="date"></label></p>
     <p><label>Valoración <select name="nota"><option value="">Sin valorar</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label></p>
     <button>Añadir libro</button>
 </form>
 <p id="aviso" role="status"></p>
 <ul id="lista"></ul>
+<dialog id="ficha"></dialog>
 <button id="exportar">Descargar copia de seguridad</button>
 <details>
     <summary>Configurar el botón de guardar</summary>
@@ -52,18 +66,37 @@
 
     function pintar(){
         $('lista').textContent='';
-        if(!libros.length)$('lista').innerHTML='<li>Aún no hay nada. Añade un libro o guarda un fanfic con el botón.</li>';
-        libros.forEach((l,i)=>{
-            const li=document.createElement('li'),a=document.createElement('a'),p=document.createElement('p'),b=document.createElement('button');
-            a.textContent=l.titulo;
-            if(/^https:\/\/archiveofourown\.org\//.test(l.enlace))a.href=l.enlace;
-            p.textContent=[l.autor||'Autor desconocido',l.enlace?'capítulos: '+(l.capitulos||'sin dato'):'libro',l.fecha&&'terminado el '+l.fecha.split('-').reverse().join('/'),l.nota&&'valoración: '+l.nota+'/5'].filter(Boolean).join(', ');
-            b.textContent='Borrar';
-            let seguro=false;
-            b.onclick=()=>{if(!seguro){seguro=true;b.textContent='Toca otra vez para borrar';return}libros.splice(i,1);guardar();pintar()};
-            li.append(a,p,b);$('lista').append(li);
+        if(!libros.length){const v=document.createElement('li');v.className='vacio';v.textContent='Tu estantería está vacía. Añade tu primer libro.';$('lista').append(v)}
+        const colores=[['#e2725b','#2a1220'],['#f2c078','#2a1220'],['#d9a8c2','#2a1220'],['#7a2e5d','#fbf6f0'],['#3f6f6a','#fbf6f0']];
+        libros.forEach(l=>{
+            const li=document.createElement('li'),b=document.createElement('button');
+            let h=0;for(const c of l.titulo)h=(h*31+c.charCodeAt(0))>>>0;
+            [b.style.background,b.style.color]=colores[h%colores.length];
+            b.style.height=(8.5+h%5*.5)+'rem';
+            b.textContent=l.titulo;
+            b.onclick=()=>abrirFicha(l);
+            li.append(b);$('lista').append(li);
         });
     }
+
+    function abrirFicha(l){
+        const d=$('ficha');d.textContent='';
+        const pon=(tag,texto)=>{const e=document.createElement(tag);e.textContent=texto;d.append(e);return e};
+        pon('h2',l.titulo);
+        pon('p',l.autor||'Autor desconocido');
+        if(l.capitulos||l.enlace)pon('p','Capítulos: '+(l.capitulos||'sin dato'));
+        if(l.actual)pon('p','Voy por el capítulo '+l.actual);
+        if(l.fecha)pon('p','Terminado el '+l.fecha.split('-').reverse().join('/'));
+        if(l.nota)pon('p','Valoración: '+'★'.repeat(l.nota)+'☆'.repeat(5-l.nota));
+        if(/^https:\/\/archiveofourown\.org\//.test(l.enlace))pon('p','').appendChild(Object.assign(document.createElement('a'),{href:l.enlace,textContent:'Abrir en AO3'}));
+        pon('button','Cerrar').onclick=()=>d.close();
+        const b=pon('button','Borrar');let seguro=false;
+        b.onclick=()=>{if(!seguro){seguro=true;b.textContent='Toca otra vez para borrar';return}libros.splice(libros.indexOf(l),1);guardar();d.close();pintar()};
+        d.showModal();
+    }
+
+    const alternar=ver=>{$('nuevo').hidden=!ver;$('abrir').setAttribute('aria-expanded',ver);$('abrir').textContent=ver?'Cancelar':'＋ Añadir libro'};
+    $('abrir').onclick=()=>alternar($('nuevo').hidden);
 
     function recibir(){
         if(!location.hash.startsWith('#d='))return;
@@ -71,8 +104,9 @@
             const n=JSON.parse(decodeURIComponent(location.hash.slice(3)));
             if(!n.titulo||!n.enlace)throw 0;
             const i=libros.findIndex(l=>l.enlace===n.enlace);
-            if(i>=0)libros.splice(i,1);
-            libros.unshift(n);
+            if(!n.actual)delete n.actual;
+            const viejo=i>=0?libros.splice(i,1)[0]:{};
+            libros.unshift({...viejo,...n});
             if(guardar())$('aviso').textContent=(i>=0?'Actualizado: ':'Guardado: ')+n.titulo;
         }catch(e){$('aviso').textContent='No se han podido leer los datos. Vuelve a copiar el código del botón.'}
         history.replaceState(null,'',location.pathname);
@@ -83,12 +117,12 @@
         e.preventDefault();
         const n=Object.fromEntries(new FormData(e.target));
         libros.unshift(n);
-        if(guardar()){$('aviso').textContent='Guardado: '+n.titulo;e.target.reset()}
+        if(guardar()){$('aviso').textContent='Guardado: '+n.titulo;e.target.reset();alternar(false)}
         pintar();
     };
 
     const app=location.href.split('#')[0];
-    $('codigo').value="javascript:(()=>{const t=s=>document.querySelector(s)?.textContent.trim().replace(/\\s+/g,' ');const titulo=t('h2.title.heading');if(!titulo){alert('Abre primero la página de un fanfic');return}const id=location.pathname.match(/works\\/(\\d+)/);const d={titulo,autor:t('h3.byline.heading'),capitulos:t('dd.chapters'),enlace:id?'https://archiveofourown.org/works/'+id[1]:location.href};location.href="+JSON.stringify(app)+"+'#d='+encodeURIComponent(JSON.stringify(d))})();";
+    $('codigo').value="javascript:(()=>{const t=s=>document.querySelector(s)?.textContent.trim().replace(/\\s+/g,' ');const titulo=t('h2.title.heading');if(!titulo){alert('Abre primero la página de un fanfic');return}const id=location.pathname.match(/works\\/(\\d+)/);const c=document.querySelectorAll('#chapters > .chapter');const actual=c.length==1?c[0].id.replace('chapter-',''):c.length?'':'1';const d={titulo,actual,autor:t('h3.byline.heading'),capitulos:t('dd.chapters'),enlace:id?'https://archiveofourown.org/works/'+id[1]:location.href};location.href="+JSON.stringify(app)+"+'#d='+encodeURIComponent(JSON.stringify(d))})();";
     $('copiar').onclick=()=>navigator.clipboard.writeText($('codigo').value).then(()=>$('copiar').textContent='Copiado',()=>$('codigo').select());
 
     $('exportar').onclick=()=>{
