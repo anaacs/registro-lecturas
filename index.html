@@ -5,18 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Mis lecturas</title>
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#3846a8">
+    <meta name="theme-color" content="#7a2e5d">
     <style>
-        :root{--f:#f4f6fb;--t:#1c2140;--a:#3846a8;--l:#cdd3ea;--c:#fff;color-scheme:light}
-        @media(prefers-color-scheme:dark){:root{--f:#181b2e;--t:#e8eafc;--a:#a9b4ff;--l:#3a4066;--c:#22263f;color-scheme:dark}}
-        body{margin:0 auto;max-width:36rem;padding:1rem;background:var(--f);color:var(--t);font:1rem/1.5 system-ui,sans-serif}
-        h1,h2{font-family:Georgia,serif}
+        :root{--f:#fbf6f0;--t:#33202f;--a:#7a2e5d;--s:#e2725b;--l:#eaded6;--c:#fff;--b:#fff;color-scheme:light}
+        @media(prefers-color-scheme:dark){:root{--f:#1f161d;--t:#f6eaf1;--a:#e7a1c6;--s:#f29a82;--l:#4a3445;--c:#2e2029;--b:#2a1220;color-scheme:dark}}
+        body{margin:0 auto;max-width:36rem;padding:1.25rem 1rem;background:var(--f);color:var(--t);font:1rem/1.5 system-ui,sans-serif}
+        h1{font:700 2rem Georgia,serif;color:var(--a);margin:0 0 1rem;border-bottom:.25rem solid var(--s);display:inline-block}
+        form{background:var(--c);padding:.25rem 1rem 1rem;border-radius:1rem;box-shadow:0 4px 16px #0000001a}
+        label{font-size:.85rem;font-weight:600;color:var(--a)}
+        input,select,textarea{font:inherit;width:100%;box-sizing:border-box;padding:.6rem;margin-top:.2rem;background:var(--f);color:var(--t);border:1px solid var(--l);border-radius:.6rem}
+        textarea{height:5rem}
+        button{font:inherit;font-weight:600;padding:.6rem 1rem;border:2px solid var(--a);background:none;color:var(--a);border-radius:2rem}
+        form button{width:100%;background:var(--a);color:var(--b)}
         ul{list-style:none;padding:0}
-        li{background:var(--c);border-left:.4rem solid var(--a);padding:.7rem 1rem;margin:.6rem 0}
-        a{color:var(--a)}
-        input,select{font:inherit;width:100%;box-sizing:border-box;padding:.4rem}
-        button{font:inherit;padding:.5rem .8rem;border:1px solid var(--a);background:none;color:var(--a);border-radius:.4rem}
-        textarea{width:100%;box-sizing:border-box;height:5rem;background:var(--c);color:var(--t);border:1px solid var(--l)}
+        li{background:var(--c);border-left:.4rem solid var(--s);border-radius:.8rem;padding:.8rem 1rem;margin:.8rem 0;box-shadow:0 2px 8px #00000014}
+        li a{font:700 1.15rem Georgia,serif;color:var(--t)}
+        li a[href]{color:var(--a)}
+        li p{margin:.3rem 0 .6rem}
+        li button{font-size:.8rem;padding:.2rem .8rem;border-width:1px}
         details{margin-top:2rem;border-top:1px solid var(--l);padding-top:1rem}
     </style>
 </head>
